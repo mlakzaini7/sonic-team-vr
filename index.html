@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Sonic VR – Island Prototype</title>
+<style>
+  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#86c9ee;font-family:Arial,sans-serif}
+  #hud{position:fixed;top:12px;left:12px;z-index:5;color:white;background:#102b48cc;padding:10px 13px;border-radius:12px;font-weight:bold;text-shadow:0 1px 2px #000}
+  #hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:5;color:white;background:#102b48cc;padding:10px 14px;border-radius:12px;text-align:center;width:max-content;max-width:90%;font-size:13px}
+  #enter{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;padding:16px 22px;border:0;border-radius:14px;background:#087cf0;color:white;font-size:18px;font-weight:bold}
+  #enter:disabled{opacity:.5}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
+</head>
+<body>
+<div id="hud">💍 Rings: <span id="rings">0</span> &nbsp; ⚡ Boost: <span id="boost">READY</span></div>
+<div id="hint">Quest: left stick to move · right stick to turn · grip/trigger to boost<br>Browser: WASD to move · Shift to boost · drag to look</div>
+<button id="enter">ENTER VR</button>
+<script type="module">
+import * as THREE from 'three';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x86c9ee);
+scene.fog = new THREE.Fog(0x86c9ee, 35, 145);
+
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, .1, 250);
+camera.position.set(0,1.65,8);
+const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:"high-performance"});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.xr.enabled = true;
+renderer.shadowMap.enabled = false;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xcceeff,0x52743b,2.0));
+const sun = new THREE.DirectionalLight(0xffffff,2.2);
+sun.position.set(-12,25,10); scene.add(sun);
+
+// island
+const ground = new THREE.Mesh(new THREE.CylinderGeometry(65,68,3,64),new THREE.MeshStandardMaterial({color:0x55a94a,roughness:1}));
+ground.position.y=-1.6; scene.add(ground);
+const top = new THREE.Mesh(new THREE.CircleGeometry(64,64),new THREE.MeshStandardMaterial({color:0x72c85a,roughness:1}));
+top.rotation.x=-Math.PI/2; top.position.y=-.08; scene.add(top);
+const water = new THREE.Mesh(new THREE.CylinderGeometry(90,92,1,64),new THREE.MeshStandardMaterial({color:0x168fc4,roughness:.5}));
+water.position.y=-3.6; scene.add(water);
+
+// hills
+for(let i=0;i<18;i++){
+  const a=i/18*Math.PI*2, r=35+(i%3)*5;
+  const h=4+(i%5)*1.5;
+  const hill=new THREE.Mesh(new THREE.ConeGeometry(5+(i%3),h,7),new THREE.MeshStandardMaterial({color:i%2?0x4c9e45:0x68b94e}));
+  hill.position.set(Math.cos(a)*r,h/2-.1,Math.sin(a)*r); scene.add(hill);
+}
+// trees
+for(let i=0;i<32;i++){
+ const a=i*2.399, r=13+(i%7)*5, x=Math.cos(a)*r,z=Math.sin(a)*r;
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.35,2,6),new THREE.MeshStandardMaterial({color:0x80502c}));
+ trunk.position.set(x,1,z); scene.add(trunk);
+ const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.1,7),new THREE.MeshStandardMaterial({color:0x237a3a}));
+ crown.position.set(x,3.25,z); scene.add(crown);
+}
+// path
+const pathMat=new THREE.MeshStandardMaterial({color:0xd9c28a});
+const path=new THREE.Mesh(new THREE.RingGeometry(8,10,64),pathMat);
+path.rotation.x=-Math.PI/2; path.position.y=.015; scene.add(path);
+
+// simple stylized hedgehog display character on a small pedestal
+const hedgehog = new THREE.Group();
+const blue = new THREE.MeshStandardMaterial({color:0x0878e8,roughness:.65});
+const cream = new THREE.MeshStandardMaterial({color:0xffd9a5});
+const white = new THREE.MeshStandardMaterial({color:0xffffff});
+const red = new THREE.MeshStandardMaterial({color:0xe8323e});
+const black = new THREE.MeshStandardMaterial({color:0x101820});
+const body=new THREE.Mesh(new THREE.SphereGeometry(.65,16,12),blue); body.scale.set(.85,1.2,.7); body.position.y=1.15; hedgehog.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.62,18,14),blue); head.position.set(0,2.05,0); hedgehog.add(head);
+for(let i=0;i<7;i++){
+ const spike=new THREE.Mesh(new THREE.ConeGeometry(.24,.9,7),blue);
+ const ang=(i/7)*Math.PI*2;
+ spike.position.set(Math.cos(ang)*.42,2.35+Math.sin(ang)*.16,-.28);
+ spike.rotation.x=-.45; spike.rotation.z=-Math.cos(ang)*.55; hedgehog.add(spike);
+}
+const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.29,12,10),cream); muzzle.scale.set(1,.7,.8); muzzle.position.set(0,1.95,.52); hedgehog.add(muzzle);
+for(const x of [-.22,.22]){
+ const eye=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),white); eye.position.set(x,2.15,.51); hedgehog.add(eye);
+ const pupil=new THREE.Mesh(new THREE.SphereGeometry(.05,10,8),black); pupil.position.set(x,2.14,.6); hedgehog.add(pupil);
+ const shoe=new THREE.Mesh(new THREE.BoxGeometry(.52,.25,.8),red); shoe.position.set(x*.9,.27,.12); hedgehog.add(shoe);
+ const glove=new THREE.Mesh(new THREE.SphereGeometry(.23,10,8),white); glove.position.set(x*1.7,1.25,.05); hedgehog.add(glove);
+}
+hedgehog.position.set(0,0,-5);
+scene.add(hedgehog);
+const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.7,.35,24),new THREE.MeshStandardMaterial({color:0x8c8c8c}));
+pedestal.position.set(0,.1,-5); scene.add(pedestal);
+
+// rings in curved trails around island
+const ringGeo=new THREE.TorusGeometry(.42,.095,10,24);
+const ringMat=new THREE.MeshStandardMaterial({color:0xffd21c,metalness:.65,roughness:.25,emissive:0x6b4100});
+const ringObjects=[];
+for(let row=0;row<5;row++){
+ for(let j=0;j<9;j++){
+  const angle=(j/9)*Math.PI*2 + row*.22;
+  const radius=12+row*3.1;
+  const ring=new THREE.Mesh(ringGeo,ringMat);
+  ring.position.set(Math.cos(angle)*radius,1.5+(j%3)*.65,Math.sin(angle)*radius);
+  ring.rotation.y=-angle; scene.add(ring); ringObjects.push(ring);
+ }
+}
+// boost pads
+for(let i=0;i<4;i++){
+ const a=i*Math.PI/2+.4, r=24;
+ const pad=new THREE.Mesh(new THREE.BoxGeometry(2.2,.16,3.2),new THREE.MeshStandardMaterial({color:0x13d9f4,emissive:0x075c77}));
+ pad.position.set(Math.cos(a)*r,.1,Math.sin(a)*r); pad.rotation.y=-a; scene.add(pad);
+}
+
+// player rig: camera is the view; movement translates rig
+const rig=new THREE.Group(); scene.add(rig); rig.add(camera); rig.position.set(0,0,8);
+const controller1=renderer.xr.getController(0), controller2=renderer.xr.getController(1);
+rig.add(controller1,controller2);
+
+let ringCount=0, boostUntil=0, yaw=0, speed=0;
+const ringsEl=document.getElementById('rings'), boostEl=document.getElementById('boost');
+const keys={};
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let dragging=false,lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;});
+addEventListener('pointerup',()=>dragging=false);
+addEventListener('pointermove',e=>{if(dragging && !renderer.xr.isPresenting){yaw-=(e.clientX-lastX)*.004; camera.rotation.x=Math.max(-.7,Math.min(.7,camera.rotation.x-(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY;}});
+
+function getAxes(){
+ let x=0,y=0,boost=keys['shift'];
+ if(renderer.xr.isPresenting){
+  const session=renderer.xr.getSession();
+  if(session){
+   for(const src of session.inputSources){
+    const gp=src.gamepad;
+    if(!gp) continue;
+    if(src.handedness==='left' && gp.axes.length>=2){x=gp.axes[2]??gp.axes[0]??0;y=gp.axes[3]??gp.axes[1]??0;}
+    if(src.handedness==='right' && gp.axes.length>=2){const turn=gp.axes[2]??gp.axes[0]??0;yaw-=turn*.045;}
+    if(gp.buttons.some(b=>b.pressed)) boost=true;
+   }
+  }
+ } else {
+  x=(keys['d']?1:0)-(keys['a']?1:0);
+  y=(keys['s']?1:0)-(keys['w']?1:0);
+ }
+ return {x,y,boost};
+}
+let lastTime=performance.now();
+function animate(now){
+ const dt=Math.min((now-lastTime)/1000,.04); lastTime=now;
+ const input=getAxes();
+ const boosting=input.boost || now<boostUntil;
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+ const desired=forward.multiplyScalar(-input.y).add(right.multiplyScalar(input.x));
+ if(desired.lengthSq()>1) desired.normalize();
+ const target=boosting?13:5.5;
+ speed=THREE.MathUtils.lerp(speed,desired.lengthSq()>0?target:0,Math.min(1,dt*4));
+ rig.position.addScaledVector(desired,speed*dt);
+ rig.position.x=THREE.MathUtils.clamp(rig.position.x,-57,57);
+ rig.position.z=THREE.MathUtils.clamp(rig.position.z,-57,57);
+ rig.position.y=0;
+ if(!renderer.xr.isPresenting){rig.rotation.y=yaw;}
+ hedgehog.rotation.y += dt*.5;
+ for(const r of ringObjects){
+  r.rotation.z+=dt*1.5;
+  if(r.visible && r.position.distanceTo(new THREE.Vector3(rig.position.x,camera.position.y+rig.position.y,rig.position.z))<1.15){
+   r.visible=false; ringCount++; ringsEl.textContent=ringCount;
+  }
+ }
+ boostEl.textContent=boosting?'ACTIVE':'READY';
+ renderer.render(scene,camera);
+}
+renderer.setAnimationLoop(animate);
+
+document.getElementById('enter').addEventListener('click',async()=>{
+ const b=document.getElementById('enter');
+ if(!navigator.xr){b.textContent='WebXR unavailable – open in Quest Browser';return;}
+ try{
+  const ok=await navigator.xr.isSessionSupported('immersive-vr');
+  if(!ok){b.textContent='VR not supported by this browser';return;}
+  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+  await renderer.xr.setSession(session); b.style.display='none';
+  session.addEventListener('end',()=>{b.style.display='block';});
+ }catch(e){b.textContent='Could not start VR – use Quest Browser over HTTPS';}
+});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script>
+</body>
+</html>
