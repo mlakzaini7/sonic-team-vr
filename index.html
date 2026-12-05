@@ -1,193 +1,45 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Sonic VR – Island Prototype</title>
-<style>
-  html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#86c9ee;font-family:Arial,sans-serif}
-  #hud{position:fixed;top:12px;left:12px;z-index:5;color:white;background:#102b48cc;padding:10px 13px;border-radius:12px;font-weight:bold;text-shadow:0 1px 2px #000}
-  #hint{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:5;color:white;background:#102b48cc;padding:10px 14px;border-radius:12px;text-align:center;width:max-content;max-width:90%;font-size:13px}
-  #enter{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;padding:16px 22px;border:0;border-radius:14px;background:#087cf0;color:white;font-size:18px;font-weight:bold}
-  #enter:disabled{opacity:.5}
-</style>
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
-</script>
-</head>
-<body>
-<div id="hud">💍 Rings: <span id="rings">0</span> &nbsp; ⚡ Boost: <span id="boost">READY</span></div>
-<div id="hint">Quest: left stick to move · right stick to turn · grip/trigger to boost<br>Browser: WASD to move · Shift to boost · drag to look</div>
-<button id="enter">ENTER VR</button>
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Sonic VR 0.2</title>
+<style>html,body{margin:0;overflow:hidden;background:#86c9ee;font-family:Arial}#enter{position:fixed;z-index:5;top:50%;left:50%;transform:translate(-50%,-50%);padding:16px 22px;border:0;border-radius:12px;background:#087cf0;color:white;font-size:18px;font-weight:bold}#hint{position:fixed;bottom:12px;left:5%;width:90%;text-align:center;color:white;background:#102b48cc;padding:8px;border-radius:10px;font-size:13px}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script></head><body>
+<div id="hint">Quest: left stick move · right stick turn · hold a controller button to boost<br>Browser: WASD move · Shift boost</div><button id="enter">ENTER VR</button>
 <script type="module">
 import * as THREE from 'three';
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x86c9ee);
-scene.fog = new THREE.Fog(0x86c9ee, 35, 145);
-
-const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, .1, 250);
-camera.position.set(0,1.65,8);
-const renderer = new THREE.WebGLRenderer({antialias:true, powerPreference:"high-performance"});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
-renderer.setSize(innerWidth,innerHeight);
-renderer.xr.enabled = true;
-renderer.shadowMap.enabled = false;
-document.body.appendChild(renderer.domElement);
-
-scene.add(new THREE.HemisphereLight(0xcceeff,0x52743b,2.0));
-const sun = new THREE.DirectionalLight(0xffffff,2.2);
-sun.position.set(-12,25,10); scene.add(sun);
-
-// island
-const ground = new THREE.Mesh(new THREE.CylinderGeometry(65,68,3,64),new THREE.MeshStandardMaterial({color:0x55a94a,roughness:1}));
-ground.position.y=-1.6; scene.add(ground);
-const top = new THREE.Mesh(new THREE.CircleGeometry(64,64),new THREE.MeshStandardMaterial({color:0x72c85a,roughness:1}));
-top.rotation.x=-Math.PI/2; top.position.y=-.08; scene.add(top);
-const water = new THREE.Mesh(new THREE.CylinderGeometry(90,92,1,64),new THREE.MeshStandardMaterial({color:0x168fc4,roughness:.5}));
-water.position.y=-3.6; scene.add(water);
-
-// hills
-for(let i=0;i<18;i++){
-  const a=i/18*Math.PI*2, r=35+(i%3)*5;
-  const h=4+(i%5)*1.5;
-  const hill=new THREE.Mesh(new THREE.ConeGeometry(5+(i%3),h,7),new THREE.MeshStandardMaterial({color:i%2?0x4c9e45:0x68b94e}));
-  hill.position.set(Math.cos(a)*r,h/2-.1,Math.sin(a)*r); scene.add(hill);
-}
-// trees
-for(let i=0;i<32;i++){
- const a=i*2.399, r=13+(i%7)*5, x=Math.cos(a)*r,z=Math.sin(a)*r;
- const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.35,2,6),new THREE.MeshStandardMaterial({color:0x80502c}));
- trunk.position.set(x,1,z); scene.add(trunk);
- const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.1,7),new THREE.MeshStandardMaterial({color:0x237a3a}));
- crown.position.set(x,3.25,z); scene.add(crown);
-}
-// path
-const pathMat=new THREE.MeshStandardMaterial({color:0xd9c28a});
-const path=new THREE.Mesh(new THREE.RingGeometry(8,10,64),pathMat);
-path.rotation.x=-Math.PI/2; path.position.y=.015; scene.add(path);
-
-// simple stylized hedgehog display character on a small pedestal
-const hedgehog = new THREE.Group();
-const blue = new THREE.MeshStandardMaterial({color:0x0878e8,roughness:.65});
-const cream = new THREE.MeshStandardMaterial({color:0xffd9a5});
-const white = new THREE.MeshStandardMaterial({color:0xffffff});
-const red = new THREE.MeshStandardMaterial({color:0xe8323e});
-const black = new THREE.MeshStandardMaterial({color:0x101820});
-const body=new THREE.Mesh(new THREE.SphereGeometry(.65,16,12),blue); body.scale.set(.85,1.2,.7); body.position.y=1.15; hedgehog.add(body);
-const head=new THREE.Mesh(new THREE.SphereGeometry(.62,18,14),blue); head.position.set(0,2.05,0); hedgehog.add(head);
-for(let i=0;i<7;i++){
- const spike=new THREE.Mesh(new THREE.ConeGeometry(.24,.9,7),blue);
- const ang=(i/7)*Math.PI*2;
- spike.position.set(Math.cos(ang)*.42,2.35+Math.sin(ang)*.16,-.28);
- spike.rotation.x=-.45; spike.rotation.z=-Math.cos(ang)*.55; hedgehog.add(spike);
-}
-const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.29,12,10),cream); muzzle.scale.set(1,.7,.8); muzzle.position.set(0,1.95,.52); hedgehog.add(muzzle);
-for(const x of [-.22,.22]){
- const eye=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),white); eye.position.set(x,2.15,.51); hedgehog.add(eye);
- const pupil=new THREE.Mesh(new THREE.SphereGeometry(.05,10,8),black); pupil.position.set(x,2.14,.6); hedgehog.add(pupil);
- const shoe=new THREE.Mesh(new THREE.BoxGeometry(.52,.25,.8),red); shoe.position.set(x*.9,.27,.12); hedgehog.add(shoe);
- const glove=new THREE.Mesh(new THREE.SphereGeometry(.23,10,8),white); glove.position.set(x*1.7,1.25,.05); hedgehog.add(glove);
-}
-hedgehog.position.set(0,0,-5);
-scene.add(hedgehog);
-const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.7,.35,24),new THREE.MeshStandardMaterial({color:0x8c8c8c}));
-pedestal.position.set(0,.1,-5); scene.add(pedestal);
-
-// rings in curved trails around island
-const ringGeo=new THREE.TorusGeometry(.42,.095,10,24);
-const ringMat=new THREE.MeshStandardMaterial({color:0xffd21c,metalness:.65,roughness:.25,emissive:0x6b4100});
-const ringObjects=[];
-for(let row=0;row<5;row++){
- for(let j=0;j<9;j++){
-  const angle=(j/9)*Math.PI*2 + row*.22;
-  const radius=12+row*3.1;
-  const ring=new THREE.Mesh(ringGeo,ringMat);
-  ring.position.set(Math.cos(angle)*radius,1.5+(j%3)*.65,Math.sin(angle)*radius);
-  ring.rotation.y=-angle; scene.add(ring); ringObjects.push(ring);
- }
-}
-// boost pads
-for(let i=0;i<4;i++){
- const a=i*Math.PI/2+.4, r=24;
- const pad=new THREE.Mesh(new THREE.BoxGeometry(2.2,.16,3.2),new THREE.MeshStandardMaterial({color:0x13d9f4,emissive:0x075c77}));
- pad.position.set(Math.cos(a)*r,.1,Math.sin(a)*r); pad.rotation.y=-a; scene.add(pad);
-}
-
-// player rig: camera is the view; movement translates rig
-const rig=new THREE.Group(); scene.add(rig); rig.add(camera); rig.position.set(0,0,8);
-const controller1=renderer.xr.getController(0), controller2=renderer.xr.getController(1);
-rig.add(controller1,controller2);
-
-let ringCount=0, boostUntil=0, yaw=0, speed=0;
-const ringsEl=document.getElementById('rings'), boostEl=document.getElementById('boost');
-const keys={};
-addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
-addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
-let dragging=false,lastX=0,lastY=0;
-renderer.domElement.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;});
-addEventListener('pointerup',()=>dragging=false);
-addEventListener('pointermove',e=>{if(dragging && !renderer.xr.isPresenting){yaw-=(e.clientX-lastX)*.004; camera.rotation.x=Math.max(-.7,Math.min(.7,camera.rotation.x-(e.clientY-lastY)*.003));lastX=e.clientX;lastY=e.clientY;}});
-
-function getAxes(){
- let x=0,y=0,boost=keys['shift'];
- if(renderer.xr.isPresenting){
-  const session=renderer.xr.getSession();
-  if(session){
-   for(const src of session.inputSources){
-    const gp=src.gamepad;
-    if(!gp) continue;
-    if(src.handedness==='left' && gp.axes.length>=2){x=gp.axes[2]??gp.axes[0]??0;y=gp.axes[3]??gp.axes[1]??0;}
-    if(src.handedness==='right' && gp.axes.length>=2){const turn=gp.axes[2]??gp.axes[0]??0;yaw-=turn*.045;}
-    if(gp.buttons.some(b=>b.pressed)) boost=true;
-   }
-  }
- } else {
-  x=(keys['d']?1:0)-(keys['a']?1:0);
-  y=(keys['s']?1:0)-(keys['w']?1:0);
- }
- return {x,y,boost};
-}
-let lastTime=performance.now();
-function animate(now){
- const dt=Math.min((now-lastTime)/1000,.04); lastTime=now;
- const input=getAxes();
- const boosting=input.boost || now<boostUntil;
- const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
- const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
- const desired=forward.multiplyScalar(-input.y).add(right.multiplyScalar(input.x));
- if(desired.lengthSq()>1) desired.normalize();
- const target=boosting?13:5.5;
- speed=THREE.MathUtils.lerp(speed,desired.lengthSq()>0?target:0,Math.min(1,dt*4));
- rig.position.addScaledVector(desired,speed*dt);
- rig.position.x=THREE.MathUtils.clamp(rig.position.x,-57,57);
- rig.position.z=THREE.MathUtils.clamp(rig.position.z,-57,57);
- rig.position.y=0;
- if(!renderer.xr.isPresenting){rig.rotation.y=yaw;}
- hedgehog.rotation.y += dt*.5;
- for(const r of ringObjects){
-  r.rotation.z+=dt*1.5;
-  if(r.visible && r.position.distanceTo(new THREE.Vector3(rig.position.x,camera.position.y+rig.position.y,rig.position.z))<1.15){
-   r.visible=false; ringCount++; ringsEl.textContent=ringCount;
-  }
- }
- boostEl.textContent=boosting?'ACTIVE':'READY';
- renderer.render(scene,camera);
-}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x86c9ee);scene.fog=new THREE.Fog(0x86c9ee,38,145);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,250);camera.position.set(0,1.65,0);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.setSize(innerWidth,innerHeight);renderer.xr.enabled=true;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xcceeff,0x52743b,2));const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(-12,25,10);scene.add(sun);
+const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.8});
+const ground=new THREE.Mesh(new THREE.CylinderGeometry(65,68,3,48),mat(0x55a94a));ground.position.y=-1.6;scene.add(ground);
+const top=new THREE.Mesh(new THREE.CircleGeometry(64,48),mat(0x72c85a));top.rotation.x=-Math.PI/2;top.position.y=-.08;scene.add(top);
+const sea=new THREE.Mesh(new THREE.CylinderGeometry(90,92,1,48),mat(0x168fc4));sea.position.y=-3.6;scene.add(sea);
+for(let i=0;i<16;i++){let a=i/16*Math.PI*2,r=35+(i%3)*5,h=4+(i%5)*1.5,m=new THREE.Mesh(new THREE.ConeGeometry(5+(i%3),h,7),mat(i%2?0x4c9e45:0x68b94e));m.position.set(Math.cos(a)*r,h/2,Math.sin(a)*r);scene.add(m)}
+for(let i=0;i<26;i++){let a=i*2.399,r=13+(i%7)*5,x=Math.cos(a)*r,z=Math.sin(a)*r;let t=new THREE.Mesh(new THREE.CylinderGeometry(.2,.3,2,6),mat(0x80502c));t.position.set(x,1,z);scene.add(t);let c=new THREE.Mesh(new THREE.ConeGeometry(1.3,3,7),mat(0x237a3a));c.position.set(x,3,z);scene.add(c)}
+// first-person body and Sonic-inspired glove hands
+const blue=mat(0x0878e8),cream=mat(0xffd9a5),white=mat(0xffffff),red=mat(0xe8323e);
+const body=new THREE.Group();camera.add(body);let torso=new THREE.Mesh(new THREE.SphereGeometry(.28,12,10),blue);torso.scale.set(.9,1.25,.55);torso.position.set(0,-.55,-.12);body.add(torso);
+let belly=new THREE.Mesh(new THREE.SphereGeometry(.22,12,10),cream);belly.scale.set(.9,1.1,.35);belly.position.set(0,-.58,.08);body.add(belly);
+for(const x of [-.16,.16]){let leg=new THREE.Mesh(new THREE.CylinderGeometry(.075,.09,.38,8),blue);leg.position.set(x,-.91,-.08);body.add(leg);let shoe=new THREE.Mesh(new THREE.BoxGeometry(.24,.13,.38),red);shoe.position.set(x,-1.12,.02);body.add(shoe)}
+const left=renderer.xr.getController(0),right=renderer.xr.getController(1);camera.add(left,right);
+function glove(parent,s){let arm=new THREE.Mesh(new THREE.CylinderGeometry(.075,.11,.34,8),blue);arm.rotation.x=Math.PI/2;arm.position.z=-.16;parent.add(arm);let cuff=new THREE.Mesh(new THREE.TorusGeometry(.09,.025,6,12),white);cuff.position.z=-.31;parent.add(cuff);let hand=new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),white);hand.scale.set(1,.85,1.15);hand.position.z=-.4;parent.add(hand);let thumb=new THREE.Mesh(new THREE.SphereGeometry(.065,8,6),white);thumb.position.set(s*.13,-.04,-.37);parent.add(thumb)}
+glove(left,-1);glove(right,1);
+// HUD attached to camera so it stays visible inside immersive VR
+const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;const ctx=canvas.getContext('2d');const tex=new THREE.CanvasTexture(canvas);
+const panel=new THREE.Mesh(new THREE.PlaneGeometry(1.15,.29),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthTest:false}));panel.position.set(0,.52,-1.55);camera.add(panel);
+let rings=0,boosting=false;function paintHUD(){ctx.clearRect(0,0,512,128);ctx.fillStyle='rgba(8,35,65,.86)';ctx.beginPath();ctx.roundRect(5,5,502,118,22);ctx.fill();ctx.font='bold 43px Arial';ctx.fillStyle='#ffd52a';ctx.fillText('RINGS  '+rings,28,82);ctx.fillStyle=boosting?'#39f5ff':'#fff';ctx.fillText('BOOST  '+(boosting?'ACTIVE':'READY'),278,82);tex.needsUpdate=true}paintHUD();
+// smaller animated gold rings
+const ringGeo=new THREE.TorusGeometry(.24,.055,8,20),ringMat=new THREE.MeshStandardMaterial({color:0xffd21c,metalness:.65,roughness:.25,emissive:0x6b4100}),ringList=[];
+for(let row=0;row<5;row++)for(let j=0;j<9;j++){let a=j/9*Math.PI*2+row*.22,r=12+row*3.1,q=new THREE.Mesh(ringGeo,ringMat);q.position.set(Math.cos(a)*r,1.5+(j%3)*.65,Math.sin(a)*r);scene.add(q);ringList.push(q)}
+const rig=new THREE.Group();scene.add(rig);rig.add(camera);rig.position.set(0,0,8);
+let yaw=0,speed=0,last=performance.now(),hudClock=0;const keys={};onkeydown=e=>keys[e.key.toLowerCase()]=true;onkeyup=e=>keys[e.key.toLowerCase()]=false;
+let audio;function beep(){try{audio ||= new (AudioContext||webkitAudioContext)();if(audio.state==='suspended')audio.resume();let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=1050;o.type='sine';g.gain.value=.045;g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.12);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.12)}catch(e){}}
+const particles=[];function burst(pos){for(let i=0;i<9;i++){let m=new THREE.Mesh(new THREE.SphereGeometry(.04,6,5),new THREE.MeshBasicMaterial({color:0xffd52a,transparent:true}));m.position.copy(pos);scene.add(m);particles.push({m,v:new THREE.Vector3((Math.random()-.5)*3,Math.random()*2,(Math.random()-.5)*3),life:.5})}}
+let boostStreaks=new THREE.Group();camera.add(boostStreaks);for(let i=0;i<8;i++){let s=new THREE.Mesh(new THREE.CylinderGeometry(.008,.025,.5,5),new THREE.MeshBasicMaterial({color:0x36dfff,transparent:true,opacity:.65}));s.position.set((Math.random()-.5)*.8,(Math.random()-.5)*.5,-.7-Math.random()*.5);s.rotation.x=Math.PI/2;boostStreaks.add(s)}
+function input(){let x=0,y=0,b=!!keys.shift;if(renderer.xr.isPresenting){let session=renderer.xr.getSession();for(const src of session?.inputSources||[]){let gp=src.gamepad;if(!gp)continue;if(src.handedness==='left'&&gp.axes.length>=2){let ix=gp.axes.length>=4?2:0,iy=gp.axes.length>=4?3:1;x=-(gp.axes[ix]||0);y=-(gp.axes[iy]||0)}if(src.handedness==='right'&&gp.axes.length>=2){let ix=gp.axes.length>=4?2:0;yaw+=(gp.axes[ix]||0)*.045}if(gp.buttons.some((v,i)=>i>0&&v.pressed))b=true}}else{x=(keys.d?1:0)-(keys.a?1:0);y=(keys.s?1:0)-(keys.w?1:0)}return{x,y,b}}
+function animate(now){let dt=Math.min((now-last)/1000,.04);last=now;let inp=input();boosting=inp.b;let f=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),r=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),move=f.multiplyScalar(-inp.y).add(r.multiplyScalar(inp.x));if(move.lengthSq()>1)move.normalize();speed=THREE.MathUtils.lerp(speed,move.lengthSq()>0?(boosting?12:5):0,Math.min(1,dt*4));rig.position.addScaledVector(move,speed*dt);rig.position.x=THREE.MathUtils.clamp(rig.position.x,-57,57);rig.position.z=THREE.MathUtils.clamp(rig.position.z,-57,57);rig.rotation.y=yaw;boostStreaks.visible=boosting&&speed>1;
+for(const q of ringList){q.rotation.y+=dt*2.8;q.rotation.x=Math.sin(now*.002+q.position.x)*.08;if(q.visible&&q.position.distanceTo(new THREE.Vector3(rig.position.x,1.6,rig.position.z))<.9){q.visible=false;rings++;beep();burst(q.position)}}
+for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.life-=dt;p.m.position.addScaledVector(p.v,dt);p.m.material.opacity=Math.max(0,p.life/.5);if(p.life<=0){scene.remove(p.m);particles.splice(i,1)}}
+hudClock+=dt;if(hudClock>.12){paintHUD();hudClock=0}renderer.render(scene,camera)}
 renderer.setAnimationLoop(animate);
-
-document.getElementById('enter').addEventListener('click',async()=>{
- const b=document.getElementById('enter');
- if(!navigator.xr){b.textContent='WebXR unavailable – open in Quest Browser';return;}
- try{
-  const ok=await navigator.xr.isSessionSupported('immersive-vr');
-  if(!ok){b.textContent='VR not supported by this browser';return;}
-  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
-  await renderer.xr.setSession(session); b.style.display='none';
-  session.addEventListener('end',()=>{b.style.display='block';});
- }catch(e){b.textContent='Could not start VR – use Quest Browser over HTTPS';}
-});
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-</script>
-</body>
-</html>
+document.getElementById('enter').onclick=async()=>{let b=document.getElementById('enter');try{if(!navigator.xr)throw 0;if(!await navigator.xr.isSessionSupported('immersive-vr'))throw 0;let s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});await renderer.xr.setSession(s);b.style.display='none';s.addEventListener('end',()=>b.style.display='block')}catch(e){b.textContent='Open this HTTPS page in Quest Browser to enter VR'}};
+onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)};
+</script></body></html>
